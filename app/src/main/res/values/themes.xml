@@ -1,14 +1,8 @@
 <resources>
-    <!--
-      Edge-to-edge friendly: NO android:windowFullscreen (the legacy fullscreen
-      flag fights enableEdgeToEdge() and, on Android 11 / API 30, hides the status
-      bar so the top toolbar ends up under it). The activity calls
-      enableEdgeToEdge() and the content uses Modifier.safeDrawingPadding(), so the
-      system bars are transparent and the toolbar is inset below the status bar on
-      every API level. A black window background avoids a launch flash before the
-      Compose surface draws.
-    -->
     <style name="Theme.FujiNetGoApple2" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1" xmlns:tools="http://schemas.android.com/tools">shortEdges</item>
     </style>
 </resources>

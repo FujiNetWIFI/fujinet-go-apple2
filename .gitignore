@@ -22,7 +22,6 @@ app/debug/
 app/src/main/cpp-generated/
 app/src/main/assets-generated/
 app/src/main/jniLibs-generated/
-tools/applewin/work/
 tools/fujinet/work/
 
 # IntelliJ
@@ -48,3 +47,11 @@ google-services.json
 # AI
 AGENTS.md
 LEAN-CTX.md
+
+# Apple's ROMs never belong here
+*.rom
+*.ROM
+/roms/
+tools/core/work/
+.claude/
+__pycache__/

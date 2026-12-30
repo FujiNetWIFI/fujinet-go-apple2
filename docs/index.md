@@ -1,44 +1,41 @@
-# FujiNet Go Apple2 — Privacy Policy
+# FujiNet Go Apple II: privacy policy
 
-_Last updated: 2026-08-18_
+_Last updated: 2026-12-30_
 
-FujiNet Go Apple2 is a Apple II emulator with built-in FujiNet network
-device support, published by the FujiNet project.
+FujiNet Go Apple II is an Apple II and Apple IIgs emulator with a built-in FujiNet network
+device, published by the FujiNet project.
 
 ## Data collection
 
-**FujiNet Go Apple2 collects no personal data.** The app contains no analytics,
-no advertising, no tracking identifiers, and transmits nothing to the
-developer or any third party on its own.
+The app collects no personal data. It has no analytics, no advertising and no
+tracking identifiers, and sends nothing to its developers.
 
 ## Network access
 
-The app uses the network solely for:
+The app uses the network for:
 
-- **User-directed FujiNet connections** — TNFS servers, network mounts, and
-  other hosts that *you* configure inside the emulated machine or the FujiNet
-  configuration interface. The app never connects anywhere you did not ask
-  it to.
-- **The local loopback web interface** (127.0.0.1) used to configure the
-  built-in FujiNet device on your own phone or tablet.
+- **FujiNet connections**: the hosts you choose in CONFIG or on the FujiNet web
+  page, the FujiNet servers that CONFIG's own lists name (such as the game
+  lobby), the time servers FujiNet sets its clock from, and whatever servers a
+  program you run connects to. Those servers see your IP address, as any server
+  does.
+- **The FujiNet web page**, served by the app to your own device.
 
-## Files you import
+## Your files
 
-System ROMs, cartridges, and disk or tape images that you import are copied
-into the app's private storage on your device. They are never uploaded,
-shared, or transmitted anywhere.
+ROMs and disk images you import are copied into the app's private storage. The app never
+uploads them. If Android's own backup is on, Android may keep a copy of the
+app's data in your account, under your control in Android's settings.
 
-## Accounts and identity
+## Accounts
 
-There are no user accounts. The app never asks for, stores, or transmits any
-identity information.
+The app has no accounts. If you give FujiNet a login for a host, it is kept on
+your device and sent only to that host.
 
-## Data retention
+## Deleting your data
 
-All app data lives on your device. Uninstalling the app deletes everything.
+Uninstalling the app deletes everything it stored on the device.
 
 ## Contact
 
-Questions about this policy: thom.cherryhomes@gmail.com
-
-Source code: https://github.com/FujiNetWIFI/fujinet-go-apple2
+https://github.com/FujiNetWIFI/fujinet-go-apple2/issues

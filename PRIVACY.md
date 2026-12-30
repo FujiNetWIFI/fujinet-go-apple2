@@ -1,4 +1,4 @@
-# Privacy Policy
+# Privacy policy
 
-FujiNet Go Apple2 collects no personal data. See the full policy at
-https://fujinetwifi.github.io/fujinet-go-apple2/ (source: [docs/index.md](docs/index.md)).
+FujiNet Go Apple II collects no personal data. The full policy is
+[docs/index.md](docs/index.md).

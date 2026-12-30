@@ -1,0 +1,34 @@
+diff --git a/applewin/source/CMakeLists.txt b/applewin/source/CMakeLists.txt
+--- a/applewin/source/CMakeLists.txt
++++ b/applewin/source/CMakeLists.txt
+@@ -335,9 +335,5 @@ target_compile_options(appleii PUBLIC
+   )
+ 
+ # wildcards (*.SYM) are not supported on Windows msys2
+-add_custom_command(
+-  TARGET appleii POST_BUILD
+-  COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/../bin/APPLE2E.SYM ${CMAKE_CURRENT_SOURCE_DIR}/../bin/A2_BASIC.SYM ${CMAKE_CURRENT_SOURCE_DIR}/../bin/A2_DOS33.SYM2 ${CMAKE_BINARY_DIR}
+-  )
+ 
+ configure_file(linux/linux_config.h.in linux/linux_config.h)
+diff --git a/kegs/scc_unixdriver.c b/kegs/scc_unixdriver.c
+--- a/kegs/scc_unixdriver.c
++++ b/kegs/scc_unixdriver.c
+@@ -87,7 +87,7 @@ scc_serial_unix_change_params(int port)
+ 
+ #if 1
+ 	printf("baudrate: %d, iflag:%x, oflag:%x, cflag:%x, lflag:%x\n",
+-		(int)termios_buf.c_ispeed, (int)termios_buf.c_iflag,
++		(int)cfgetispeed(&termios_buf), (int)termios_buf.c_iflag,
+ 		(int)termios_buf.c_oflag, (int)termios_buf.c_cflag,
+ 		(int)termios_buf.c_lflag);
+ #endif
+@@ -129,7 +129,7 @@ scc_serial_unix_change_params(int port)
+ #endif
+ 
+ 	printf("fd: %d, baudrate: %d, iflag:%x, oflag:%x, cflag:%x, lflag:%x\n",
+-		fd, (int)termios_buf.c_ispeed, (int)termios_buf.c_iflag,
++		fd, (int)cfgetispeed(&termios_buf), (int)termios_buf.c_iflag,
+ 		(int)termios_buf.c_oflag, (int)termios_buf.c_cflag,
+ 		(int)termios_buf.c_lflag);
+ 	ret = tcsetattr(fd, TCSANOW, &termios_buf);

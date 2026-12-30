@@ -1,0 +1,185 @@
+diff --git a/applewin/source/frontends/common2/gnuframe.cpp b/applewin/source/frontends/common2/gnuframe.cpp
+--- a/applewin/source/frontends/common2/gnuframe.cpp
++++ b/applewin/source/frontends/common2/gnuframe.cpp
+@@ -84,6 +84,11 @@ namespace common2
+         LogFileOutput("Program Dir: '%s'\n", g_sProgramDir.c_str());
+     }
+ 
++    bool GNUFrame::HasResource(WORD id) const
++    {
++        return apple2roms::data.count(id) != 0;
++    }
++
+     std::pair<const unsigned char *, unsigned int> GNUFrame::GetResourceData(WORD id) const
+     {
+         const auto it = apple2roms::data.find(id);
+diff --git a/applewin/source/frontends/common2/gnuframe.h b/applewin/source/frontends/common2/gnuframe.h
+--- a/applewin/source/frontends/common2/gnuframe.h
++++ b/applewin/source/frontends/common2/gnuframe.h
+@@ -16,6 +16,7 @@ namespace common2
+     protected:
+         // pointer and size
+         std::pair<const unsigned char *, unsigned int> GetResourceData(WORD id) const override;
++        bool HasResource(WORD id) const override;
+     };
+ 
+ } // namespace common2
+diff --git a/applewin/source/linux/linuxframe.cpp b/applewin/source/linux/linuxframe.cpp
+--- a/applewin/source/linux/linuxframe.cpp
++++ b/applewin/source/linux/linuxframe.cpp
+@@ -8,6 +8,7 @@
+ #include "Log.h"
+ #include "Core.h"
+ #include "SaveState.h"
++#include "../resource/resource.h"
+ 
+ #ifndef U2_USE_SLIRP
+ #include "Tfe/PCapBackend.h"
+@@ -124,8 +125,36 @@ void LinuxFrame::Cycle50ScanLines()
+     ApplyVideoModeChange();
+ }
+ 
++static bool IsMachineRom(WORD id)
++{
++    switch (id)
++    {
++    case IDR_APPLE2_ROM:
++    case IDR_APPLE2_PLUS_ROM:
++    case IDR_APPLE2_JPLUS_ROM:
++    case IDR_APPLE2E_ROM:
++    case IDR_APPLE2E_ENHANCED_ROM:
++    case IDR_PRAVETS_82_ROM:
++    case IDR_PRAVETS_8M_ROM:
++    case IDR_PRAVETS_8C_ROM:
++    case IDR_TK3000_2E_ROM:
++    case IDR_BASE_64A_ROM:
++        return true;
++    default:
++        return false;
++    }
++}
++
+ BYTE *LinuxFrame::GetResource(WORD id, LPCSTR lpType, uint32_t expectedSize)
+ {
++    // Every start asks for every model's character ROM and for the cards' too.
++    // Only the ROM of the model that starts has to be there.
++    if (!HasResource(id) && !IsMachineRom(id))
++    {
++        static BYTE nothing[16 * 1024];
++        LogFileOutput("Resource %d is not imported\n", id);
++        return expectedSize <= sizeof(nothing) ? nothing : nullptr;
++    }
+     const auto resource = GetResourceData(id);
+ 
+     if (resource.second != expectedSize)
+@@ -141,6 +170,11 @@ BYTE *LinuxFrame::GetResource(WORD id, LPCSTR lpType, uint32_t expectedSize)
+ 
+ void LinuxFrame::GetBitmap(WORD id, LONG cb, LPVOID lpvBits)
+ {
++    if (!HasResource(id))
++    {
++        memset(lpvBits, 0, cb);
++        return;
++    }
+     const auto resource = GetResourceData(id);
+     if (!GetBitmapFromResource(resource, cb, lpvBits))
+     {
+diff --git a/applewin/source/linux/linuxframe.h b/applewin/source/linux/linuxframe.h
+--- a/applewin/source/linux/linuxframe.h
++++ b/applewin/source/linux/linuxframe.h
+@@ -52,6 +52,7 @@ protected:
+ 
+     // pointer and size
+     virtual std::pair<const unsigned char *, unsigned int> GetResourceData(WORD id) const = 0;
++    virtual bool HasResource(WORD id) const = 0;
+ 
+     bool myAutoBoot; // non const to allow settings change
+ };
+diff --git a/core/src/machine.c b/core/src/machine.c
+--- a/core/src/machine.c
++++ b/core/src/machine.c
+@@ -23,6 +23,8 @@
+  * prefix ("applewin_machine", "applewin_slot7", ...). */
+ #define OPT_PREFIX "applewin_"
+ 
++void apple2roms_reload(void);     /* generated/apple2roms_loader.cpp */
++
+ static int aw_start(apple2session *s)
+ {
+     /* Core options must be pushed before the core loads: it reads them at
+@@ -45,6 +47,7 @@ static int aw_start(apple2session *s)
+      * WITH_APPLE_ROMS=OFF build reads this; setting it always keeps the two
+      * configurations behaving the same from the session's point of view. */
+     apple2_setenv("APPLE2_ROM_DIR", s->roms_dir);
++    apple2roms_reload();
+ 
+     if (apple2host_core_start()) return 1;
+ #ifndef APPLE2_ROMS_EMBEDDED
+@@ -71,8 +74,14 @@ static void aw_key(int down, uint32_t keysym, uint32_t unicode, int ctrl, int sh
+     unsigned keycode = 0;
+     uint32_t ch = 0;
+     uint16_t mods = 0;
+-    if (apple2_key_from_event(keysym, unicode, ctrl, shift, &keycode, &ch, &mods))
++    if (apple2_key_from_event(keysym, unicode, ctrl, shift, &keycode, &ch, &mods)) {
++        /* For letters the core looks at Shift alone, and has it make them small:
++         * Caps Lock is always on there. The character knows better. */
++        const uint16_t shift_mod = 1;                       /* RETROKMOD_SHIFT */
++        if (ch >= 'a' && ch <= 'z') mods |= shift_mod;
++        else if (ch >= 'A' && ch <= 'Z') mods &= (uint16_t)~shift_mod;
+         apple2host_inject_key(down, keycode, ch, mods);
++    }
+ }
+ 
+ static void aw_axis(int axis, int16_t value) { apple2host_set_joystick_axis(0, axis, value); }
+diff --git a/tools/applewin/generate-rom-loader.py b/tools/applewin/generate-rom-loader.py
+--- a/tools/applewin/generate-rom-loader.py
++++ b/tools/applewin/generate-rom-loader.py
+@@ -39,15 +39,17 @@ from pathlib import Path
+ # SmartPort-over-SLIP card from the FujiNetWIFI AppleWin fork, not Apple's,
+ # and without it there is no FujiNet at all.
+ EXTERNAL_SUFFIXES = (".rom", ".bin")
++# The Hddrvr and HDC-SmartPort images are AppleWin's own.
+ ALWAYS_EMBED = {
+-    "spoverslip.bin",
++    "spoverslip.bin", "Hddrvr.bin", "Hddrvr-v2.bin", "HDC-SmartPort.bin",
+ }
+ 
+ 
+ def is_external(filename):
+     if filename in ALWAYS_EMBED:
+         return False
+-    return filename.lower().endswith(EXTERNAL_SUFFIXES)
++    # the character sets of the Pravets clones are pictures of their ROMs
++    return filename.lower().endswith(EXTERNAL_SUFFIXES) or filename.startswith("CHARSET")
+ 
+ 
+ def parse_resources(cmakelists):
+@@ -182,9 +184,16 @@ def main():
+     w('} // namespace')
+     w('')
+     w('namespace apple2roms {')
+-    w('// Dynamically initialised. GetResourceData() runs during machine init,')
+-    w('// long after static initialisation, so this is safe.')
+-    w('const std::map<uint32_t, std::pair<const unsigned char *, unsigned int>> data = load();')
++    w('// Filled before every start of the machine: the user can import a ROM while')
++    w('// the app runs.')
++    w('std::map<uint32_t, std::pair<const unsigned char *, unsigned int>> data;')
++    w('}')
++    w('')
++    w('extern "C" void apple2roms_reload(void)')
++    w('{')
++    w('    apple2roms::data.clear();')
++    w('    g_storage.clear();')
++    w('    apple2roms::data = load();')
+     w('}')
+     w('')
+ 
+@@ -195,7 +204,7 @@ def main():
+         "\n"
+         "namespace apple2roms\n"
+         "{\n"
+-        "    extern const std::map<uint32_t, std::pair<const unsigned char *, "
++        "    extern std::map<uint32_t, std::pair<const unsigned char *, "
+         "unsigned int>> data;\n"
+         "}\n",
+         encoding="utf-8")

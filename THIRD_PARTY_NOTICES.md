@@ -1,67 +1,25 @@
-# Third-Party Notices
+# Third-party notices
 
-FujiNet Go Apple2 incorporates the following third-party software. See
-[COMPLIANCE.md](./COMPLIANCE.md) for how these licenses interact.
+| Component | Copyright | License | Source |
+|---|---|---|---|
+| AppleWin | Tom Charlesworth, Michael Pohoreski and contributors | GPL-2.0-or-later | https://github.com/FujiNetWIFI/AppleWin |
+| AppleWin's libretro frontend and Linux port | Andrea Odetti and contributors | GPL-2.0-or-later | the same |
+| KEGS | Kent Dickey | GPL-3.0 | https://github.com/digarok/gsplus (`upstream/kegs`) |
+| FujiNet firmware | the FujiNet project's contributors | GPL-3.0 | https://github.com/FujiNetWIFI/fujinet-firmware |
+| Mbed TLS | the Mbed TLS contributors | Apache-2.0 or GPL-2.0-or-later | https://github.com/Mbed-TLS/mbedtls |
+| libssh (in the firmware) | the libssh authors | LGPL-2.1 | https://www.libssh.org/ |
+| libsmb2 (in the firmware) | Ronnie Sahlberg | LGPL-2.1-or-later | https://github.com/sahlberg/libsmb2 |
+| libnfs (in the firmware) | Ronnie Sahlberg | LGPL-2.1-or-later | https://github.com/sahlberg/libnfs |
+| Expat (in the firmware) | the Expat maintainers | MIT | https://libexpat.github.io/ |
+| cJSON (in the firmware) | Dave Gamble and contributors | MIT | https://github.com/DaveGamble/cJSON |
+| Gumbo (in the firmware) | Google Inc. | Apache-2.0 | https://github.com/google/gumbo-parser |
+| libyaml (in AppleWin) | Ingy döt Net, Kirill Simonov | MIT | https://github.com/yaml/libyaml |
+| minizip (in AppleWin) | Gilles Vollant and contributors | zlib | https://www.winimage.com/zLibDll/minizip.html |
+| zlib | Jean-loup Gailly and Mark Adler | zlib | https://zlib.net/ |
+| Boost (headers only) | the Boost contributors | BSL-1.0 | https://www.boost.org/ |
+| Oboe | The Android Open Source Project | Apache-2.0 | https://github.com/google/oboe |
+| AndroidX, Jetpack Compose | The Android Open Source Project | Apache-2.0 | https://developer.android.com/jetpack |
+| Kotlin | JetBrains s.r.o. and contributors | Apache-2.0 | https://kotlinlang.org/ |
 
-## AppleWin — Apple ][ emulator
-- Copyright © Tom Charlesworth, Michael Pohoreski, and contributors.
-- License: GNU GPL v2 or later.
-- Source: https://github.com/FujiNetWIFI/AppleWin (`linux` branch).
-- Used as the emulator core (`libapple2core.so`), via its libretro frontend.
-
-## FujiNet firmware (fujinet-pc, APPLE target)
-- Copyright © The FujiNet project / contributors.
-- License: GNU GPL v3.
-- Source: https://github.com/FujiNetWIFI/fujinet-firmware
-- Used as the in-process FujiNet runtime (`libfujinet.so`).
-
-## Mbed TLS
-- Copyright © The Mbed TLS Contributors.
-- License: Apache-2.0.
-- Source: https://github.com/Mbed-TLS/mbedtls
-
-## libssh
-- Copyright © The libssh contributors.
-- License: LGPL-2.1.
-
-## libsmb2
-- Copyright © Ronnie Sahlberg and contributors.
-- License: LGPL-2.1.
-
-## libnfs
-- Copyright © Ronnie Sahlberg and contributors.
-- License: LGPL-2.1.
-
-## Expat (libexpat)
-- Copyright © The Expat maintainers.
-- License: MIT.
-
-## cJSON
-- Copyright © Dave Gamble and cJSON contributors.
-- License: MIT.
-
-## zlib
-- Copyright © Jean-loup Gailly and Mark Adler.
-- License: zlib license. (Android NDK sysroot.)
-
-## libyaml
-- Copyright © the libyaml contributors.
-- License: MIT. (Vendored in AppleWin.)
-
-## minizip
-- Copyright © Gilles Vollant and contributors.
-- License: zlib license. (Vendored in AppleWin.)
-
-## Boost (headers only)
-- Copyright © the Boost contributors.
-- License: Boost Software License 1.0.
-- Only header-only components (property_tree, algorithm/string, multi_array) are
-  used, by AppleWin's common2 registry.
-
-## Apple II system ROMs
-- The Apple II system/video/Disk ][ firmware images are Apple copyrighted
-  firmware and are **not embedded in release builds** — the staging script
-  strips them from AppleWin's `apple2roms` resource target, and users import
-  their own dumps at the first-run ROM gate. Only AppleWin's own GPL firmware
-  (Hddrvr, HDC-SmartPort, spoverslip) remains embedded. See the ROM policy in
-  [COMPLIANCE.md](./COMPLIANCE.md).
+Apple's ROMs are Apple's, and are not part of the app: see
+[COMPLIANCE.md](COMPLIANCE.md).

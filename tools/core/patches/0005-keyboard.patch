@@ -1,0 +1,22 @@
+diff --git a/core/src/apple2_keyboard.c b/core/src/apple2_keyboard.c
+--- a/core/src/apple2_keyboard.c
++++ b/core/src/apple2_keyboard.c
+@@ -389,6 +389,18 @@ void apple2session_keyboard_press(apple2session *s, int index, int down)
+         apple2session_sysaction_post(s, APPLE2SESSION_SYSACT_RESET);
+ }
+ 
++void apple2session_keyboard_repeat(apple2session *s, int index)
++{
++    apple2_key_sink sink;
++    pending_key again = { 0, 0, 0, 0, 0 };
++    if (!s || apple2session_is_iigs(s) || index < 0 || index >= CAP_MAX) return;
++    pthread_mutex_lock(&g_mtx);
++    sink = g_sink;
++    again = g_pending[index];
++    pthread_mutex_unlock(&g_mtx);
++    if (again.active) sink(s, 1, again.keysym, again.unicode, again.ctrl, again.shift);
++}
++
+ int apple2session_keyboard_held(apple2session *s, int index)
+ {
+     const apple2_keycap *cap;

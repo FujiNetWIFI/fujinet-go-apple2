@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.0.0
+
+The app is new inside: the desktop app's core and features, except its debugger, with
+the controls and pages of the newer FujiNet Go apps. An update keeps your ROMs, model,
+slots, vibration settings, and FujiNet's hosts and SD files.
+
+### Added
+- **The Apple IIgs**: ROM 01 or 03, 1 MHz to unlimited, up to 14 MB, the AppleColor RGB
+  monitor, the border, and saved battery RAM. Two 3.5", two 5.25" and two hard disk
+  drives take disk images, which are copied in, written to, and can be saved out again.
+- **ROMs by any name**, one, many or a `.zip`: the app knows each by what is in it, and
+  offers every model whose set is complete.
+- **An analog or a digital joystick, or two paddles**, on the screen, and the machine's
+  own keyboard, with the Apple keys, Caps Lock and keys that repeat.
+- **The picture is a trackpad** for the IIgs's mouse; a real mouse works too.
+- **Gamepads, keyboards and TV remotes**, with a page to map them.
+- Key combinations in the menu: Reset, Reboot, Self-Test and the IIgs's own.
+- Video modes, scanlines, smooth scaling, volume, swapped sides, an external FujiNet,
+  FujiNet's log, and built-in Help.
+- Disks can be imported to FujiNet's SD folder.
+
+### Changed
+- The picture is drawn on the GPU and paced by the display, and sound goes out on
+  Android's low-latency path.
+- FujiNet's firmware is the desktop app's version of it. Its web page's Restart works.
+- FujiNet's web page is for the device alone, on port 64001. It was open to the
+  network, on port 8000.
+- 32-bit x86 is no longer built.
+
 ## 1.1.3
 
 ### Changed

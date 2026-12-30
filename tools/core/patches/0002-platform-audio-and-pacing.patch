@@ -1,0 +1,244 @@
+diff --git a/core/applewin/apple2_host.cpp b/core/applewin/apple2_host.cpp
+--- a/core/applewin/apple2_host.cpp
++++ b/core/applewin/apple2_host.cpp
+@@ -8,6 +8,7 @@
+ 
+ #include "apple2_host.h"
+ #include "audioring_s16.h"
++#include "platform.h"
+ 
+ #include <algorithm>
+ #include <atomic>
+@@ -189,7 +190,7 @@ void RETRO_CALLCONV host_video_refresh(const void* data, unsigned width,
+ }
+ 
+ void push_audio(const int16_t* data, size_t count) {
+-    audioring_push(&g_ring, data, static_cast<int>(count / 2), kAudioTargetFrames);
++    apple2_machine_audio(data, static_cast<int>(count / 2));
+ }
+ 
+ size_t RETRO_CALLCONV host_audio_batch(const int16_t* data, size_t frames) {
+diff --git a/core/iigs/iigs_host.c b/core/iigs/iigs_host.c
+--- a/core/iigs/iigs_host.c
++++ b/core/iigs/iigs_host.c
+@@ -16,6 +16,7 @@
+ #include <time.h>
+ 
+ #include "audioring_s16.h"
++#include "platform.h"
+ #include "iigs_host.h"
+ #include "iigs_internal.h"
+ #include "iigs_slip.h"
+@@ -190,7 +191,7 @@ void snddrv_send_sound(int real_samps, int size)
+             g_snd_pos = (g_snd_pos + 1) % SOUND_SHM_SAMP_SIZE;
+         }
+         if (AR_LOAD_RLX(g_audio_active))
+-            audioring_push(&g_ring, block, n, TARGET_FRAMES);
++            apple2_machine_audio(block, n);
+         size -= n;
+     }
+ }
+diff --git a/core/include/apple2session.h b/core/include/apple2session.h
+--- a/core/include/apple2session.h
++++ b/core/include/apple2session.h
+@@ -205,6 +205,11 @@ void apple2session_set_frame_callback(apple2session *s, apple2session_frame_cb c
+  * the picture changing". */
+ uint64_t apple2session_frame_count(apple2session *s);
+ 
++/* The app's own calls: the exact frame rate and the "machine" option of the
++ * machine that runs, 0 and "" while none does. */
++double      apple2session_frame_hz(const apple2session *s);
++const char *apple2session_machine(const apple2session *s);
++
+ /* Feed the UI's vsync ticks (frame-clock time, CLOCK_MONOTONIC ns). While a
+  * steady ~60Hz tick stream arrives, the emulator phase-locks one emulated
+  * frame per tick; otherwise it paces on the wall clock at the core's declared
+@@ -626,6 +631,8 @@ int  apple2session_keyboard_held(apple2session *s, int index);
+ /* Let go of every cap that is down (sends their key-ups) and every latch but
+  * Caps Lock (window hidden, focus lost, mode changed). */
+ void apple2session_keyboard_release(apple2session *s);
++/* A cap that is held down types again. The IIgs repeats its keys by itself. */
++void apple2session_keyboard_repeat(apple2session *s, int index);
+ /* Caps Lock: on at power-up. Remembered. */
+ int  apple2session_caps_lock(apple2session *s);
+ void apple2session_set_caps_lock(apple2session *s, int on);
+@@ -645,6 +652,10 @@ int  apple2session_render_audio(apple2session *s, int16_t *out, int nsamples);
+ int         apple2session_parse_hostport(const char *text, char *host,
+                                          int hostsz, int *port);
+ int         apple2session_fujinet_running(const apple2session *s);
++/* The in-process FujiNet ended by itself, as its web page's Restart does; and
++ * its start again, with a power cycle of the machine after it. 0, or -1. */
++int         apple2session_fujinet_ended(const apple2session *s);
++int         apple2session_fujinet_restart(apple2session *s);
+ /* 1 when the session was started to listen for an external FujiNet. */
+ int         apple2session_fujinet_external(const apple2session *s);
+ /* "host:port" the SmartPort listener is bound to (the running session's, or
+diff --git a/core/src/platform.h b/core/src/platform.h
+new file mode 100644
+--- /dev/null
++++ b/core/src/platform.h
+@@ -0,0 +1,35 @@
++/*
++ * platform -- the app's sound device and clock, in place of the rings and the
++ * wall clock here. Both are called on the emulator thread: `audio` with a
++ * frame's samples as the machine makes them (interleaved stereo, 44100 Hz),
++ * `pace` at the end of a frame's work, to wait until the next is due.
++ *
++ * Copyright (C) 2026 Thomas Cherryhomes
++ * SPDX-License-Identifier: GPL-3.0-or-later
++ */
++#ifndef APPLE2_PLATFORM_H
++#define APPLE2_PLATFORM_H
++
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++typedef struct {
++    void (*audio)(const int16_t *stereo, int frames);
++    void (*pace)(long frame_ns);
++} apple2_platform;
++
++/* Before apple2session_start. */
++void apple2_set_platform(const apple2_platform *platform);
++
++/* The two machines' way out for their sound (session.c): FujiNet's speech is
++ * mixed in here. */
++void apple2_machine_audio(const int16_t *stereo, int frames);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff --git a/core/src/session.c b/core/src/session.c
+--- a/core/src/session.c
++++ b/core/src/session.c
+@@ -14,6 +14,9 @@
+  * SPDX-License-Identifier: GPL-3.0-or-later
+  */
+ 
++#ifdef __ANDROID__
++#include <android/log.h>
++#endif
+ #include <errno.h>
+ #include <stdarg.h>
+ #include <stdio.h>
+@@ -29,6 +32,7 @@
+ #include "iigs_host.h"
+ #include "input.h"
+ #include "machine.h"
++#include "platform.h"
+ #include "session_internal.h"
+ #include "sptrace.h"
+ 
+@@ -58,7 +62,11 @@ static long read_timer_us(void)
+ static void core_log_sink(int level, const char *msg, void *user)
+ {
+     (void)user;
++#ifdef __ANDROID__
++    __android_log_print(level >= 2 ? ANDROID_LOG_WARN : ANDROID_LOG_INFO, "apple2core", "%s", msg);
++#else
+     if (level >= 2) fprintf(stderr, "apple2core: %s\n", msg);
++#endif
+ }
+ 
+ /****************************************************************************/
+@@ -426,6 +434,10 @@ void apple2session_set_frame_callback(apple2session *s, apple2session_frame_cb c
+     pthread_mutex_unlock(&s->frame_cb_mtx);
+ }
+ 
++double apple2session_frame_hz(const apple2session *s) { return s->running ? s->frame_hz : 0; }
++
++const char *apple2session_machine(const apple2session *s) { return s->running ? s->opt_machine : ""; }
++
+ uint64_t apple2session_frame_count(apple2session *s)
+ {
+     return __atomic_load_n(&s->frames_run, __ATOMIC_RELAXED);
+@@ -481,6 +493,25 @@ static void combo_keys(const machine_ops *mach, int combo, int down)
+     if (esc && !down) mach->key(0, APPLE2SESSION_KEYSYM_LCTRL, 0, 1, 0);
+ }
+ 
++/* The app's device and clock (platform.h). */
++static apple2_platform s_platform;
++static apple2session *s_sounding;       /* whose machine runs; the emulator thread's */
++
++void apple2_set_platform(const apple2_platform *platform) { s_platform = *platform; }
++
++void apple2_machine_audio(const int16_t *stereo, int frames)
++{
++    int16_t block[2 * 512];
++    while (s_platform.audio && s_sounding && frames > 0) {
++        const int n = frames > 512 ? 512 : frames;
++        memcpy(block, stereo, (size_t)n * 2 * sizeof(int16_t));
++        fujinet_mix_audio(s_sounding, block, n * 2, 44100);
++        s_platform.audio(block, n);
++        stereo += 2 * n;
++        frames -= n;
++    }
++}
++
+ static void *emu_thread_main(void *arg)
+ {
+     int combo = 0, combo_frames = 0;    /* the one held, and for how long yet */
+@@ -492,6 +523,7 @@ static void *emu_thread_main(void *arg)
+     const int pace_log = getenv("APPLE2_PACE_LOG") != NULL;
+ 
+     apple2_thread_setname("apple2-emu");
++    s_sounding = s;
+     apple_realtime_begin(1e9 / 60.0);   /* a real-time slot on macOS; a no-op elsewhere */
+ 
+     mach->set_log_sink(core_log_sink, s);
+@@ -530,6 +562,7 @@ static void *emu_thread_main(void *arg)
+         double fps = mach->frame_rate();
+         if (!(fps > 1.0)) fps = 60.0;
+         frame_us = (long)(1000000.0 / fps + 0.5);
++        s->frame_hz = fps;
+     }
+ 
+     next_us = read_timer_us();
+@@ -581,6 +614,11 @@ static void *emu_thread_main(void *arg)
+             }
+         }
+ 
++        if (s_platform.pace) {
++            s_platform.pace((long)(1e9 / s->frame_hz));
++            continue;
++        }
++
+         /* Pacing: one emulated frame per UI vsync tick while ticks arrive,
+          * else the wall clock. Once-per-second diagnostics with
+          * APPLE2_PACE_LOG=1. */
+@@ -940,6 +978,19 @@ void apple2session_stop(apple2session *s)
+     pthread_mutex_unlock(&s->lifecycle_mtx);
+ }
+ 
++int apple2session_fujinet_restart(apple2session *s)
++{
++    int rc = -1;
++    pthread_mutex_lock(&s->lifecycle_mtx);
++    if (s->running && !s->fujinet_external && s->opts.enable_fujinet) {
++        fujinet_stop(s);
++        rc = fujinet_start(s);
++        if (rc == 0) s->reset_request = 2;      /* it boots what FujiNet offers now */
++    }
++    pthread_mutex_unlock(&s->lifecycle_mtx);
++    return rc;
++}
++
+ int apple2session_is_running(const apple2session *s)
+ {
+     return s && s->running;
+diff --git a/core/src/session_internal.h b/core/src/session_internal.h
+--- a/core/src/session_internal.h
++++ b/core/src/session_internal.h
+@@ -107,6 +107,7 @@ struct apple2session {
+      * "is it running" checks; and the frontend's new-frame callback, which
+      * runs under frame_cb_mtx so set(NULL) waits for a call in flight. */
+     uint64_t frames_run;
++    double frame_hz;                 /* the machine's own rate */
+     pthread_mutex_t frame_cb_mtx;
+     apple2session_frame_cb frame_cb;
+     void *frame_cb_ctx;

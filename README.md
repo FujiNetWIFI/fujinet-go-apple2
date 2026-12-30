@@ -1,92 +1,82 @@
-# FujiNet Go Apple2
+# FujiNet Go Apple II
 
-Android Apple II emulation with integrated FujiNet, in the spirit of
-[FujiNet Go 800](https://github.com/mozzwald/fujinet-go-800) (Atari 8-bit) and
-FujiNet Go Adam (Coleco ADAM).
+An Apple II and an Apple IIgs with a [FujiNet](https://fujinet.online/) in them,
+for Android phones, tablets and TVs. Boot into FujiNet's CONFIG, browse a network
+host, boot a disk over the network and play others online, all in one app. The
+Android sibling of
+[FujiNet Go Apple II Desktop](https://github.com/FujiNetWIFI/fujinet-go-apple2-desktop).
 
-This repository fuses two desktop programs into one cohesive mobile app:
+- **The Apple \]\[ to the //e**, and their clones, are AppleWin's. **The Apple IIgs**
+  is KEGS's.
+- **FujiNet's own firmware** runs inside the app, in slot 7. The machine talks to it
+  as a SmartPort card does.
+- **Apple's ROMs are not included.** Import your own, under any names or in a `.zip`:
+  the app knows them by what is in them. A model is there once its ROMs are.
 
-- **AppleWin** — the Apple ][ emulator (FujiNetWIFI `linux` fork). Its **libretro
-  core** is compiled headless into a native library and driven frame-by-frame
-  into an Android `Surface`.
-- **fujinet-pc (APPLE target)** — the FujiNet firmware/PC port built as
-  `libfujinet.so` and run in-process as a background runtime.
+## The machines
 
-The two halves talk over **SmartPort-over-SLIP on loopback TCP 1985**: AppleWin's
-`CT_SmartPortOverSlip` card runs the SLIP listener; the FujiNet runtime's IWM
-SmartPort bus (`iwm_slip` / `connector_net`) connects in as the client and
-registers its SmartPort drives. This is the Apple II analogue of FujiNet Go
-800's NetSIO and FujiNet Go Adam's AdamNet "Bus over IP". To the user it is
-transparent — boot the Apple //e and the FujiNet CONFIG is just there.
-
-## Architecture
-
-| Concern | Component |
+| | |
 |---|---|
-| Emulator core | AppleWin libretro core, driven one frame per `retro_run()` on a worker thread |
-| App native lib | `libapple2core.so` (libretro core + Android host + session + JNI) |
-| Android host | `app/src/main/cpp/apple2_host.cpp` (libretro video/audio/input callbacks → Surface / AudioTrack / input) |
-| FujiNet runtime | `libfujinet.so` (fujinet-pc APPLE target), `dlopen`'d in-process |
-| Transport | SmartPort-over-SLIP, TCP 1985 (emulator listens, FujiNet connects) |
-| UI | Jetpack Compose (emulator surface, on-screen Apple II keyboard, FujiNet WebUI) |
+| Apple II | Original \]\[, \]\[+, J-Plus, //e, Enhanced //e, Pravets 82, 8M and 8A, Base64A, TK3000 //e; what is in slots 3 to 7; the video modes |
+| Apple IIgs | ROM 01 or 03, 1 MHz to unlimited, up to 14 MB, the AppleColor RGB monitor, the border, two 3.5", two 5.25" and two hard disk drives, saved battery RAM |
 
-## Sources
+## The controls
 
-The native components are built from local checkouts (not pinned GitHub
-tarballs), so unpushed changes are used as-is:
+An analog or digital joystick, or two paddles, and the machine's own keyboard, are on
+the screen. The picture is a trackpad for the IIgs's mouse. Gamepads, keyboards, mice
+and TV remotes work as well, and the controls can be mapped to keys and buttons.
 
-- AppleWin: `~/Workspace/AppleWin` (branch `linux`)
-- FujiNet: `~/Workspace/fujinet-pc-apple2`
+## Made for playing
 
-Override with `APPLEWIN_SRC=` / `FUJINET_SRC=` when running the build scripts.
+- The machine keeps its own clock and is paced by the display, whatever the
+  screen's rate.
+- The controls are read just before each frame.
+- Sound goes out on Android's low-latency path (AAudio, through Oboe).
+- Pictures are drawn on the GPU, on their own thread.
 
-## Build requirements
+## Building
 
-- JDK 21 (the Gradle daemon is pinned to JDK 21; JDK 26 is too new for the daemon)
-- Android SDK (compile SDK 36) + an installed NDK
-- `bash`, `git`, `python3`, `cmake`, `rsync`, `xxd`
-- Boost development headers on the host (header-only; architecture-independent —
-  used for AppleWin's registry). Override the location with
-  `-Papple2BoostInclude=/path/to/include`.
-- The FujiNet build also clones and cross-compiles Mbed TLS.
-
-`local.properties` records `sdk.dir` and `ndk.dir`.
-
-## Build
+JDK 21, the Android SDK (compile SDK 36), the NDK version named in
+`tools/fujinet/build-fujinet.sh`, Boost's headers, `bash`, `git`, `python3`, `cmake`.
+`local.properties` holds `sdk.dir`; `-Papple2BoostInclude=` names another place for
+Boost.
 
 ```bash
-# Full (all four ABIs):
-./gradlew assembleDebug
-
-# Fast single-ABI dev build:
-./gradlew assembleDebug -Papple2Abi=arm64-v8a
-
-# Unit tests:
-./gradlew testDebugUnitTest
+tools/build.sh :app:assembleDebug                      # every ABI
+tools/build.sh -Pabi=arm64-v8a :app:assembleDebug      # one, faster
+tools/build.sh :app:testDebugUnitTest                  # unit tests
+tools/build.sh :app:connectedDebugAndroidTest          # on a device, with ROMs imported
+APPLE2_ROMS=~/roms tools/release-play.sh               # signed APK and AAB
 ```
 
-The application id / package is `online.fujinet.go.apple2`.
+The build fetches its own sources at fixed versions:
 
-The Gradle build invokes the staging/cross-compile scripts:
+| What | Where it is pinned |
+|---|---|
+| The desktop app's session, input, hosts and keyboards | `tools/core/stage-core.sh` |
+| AppleWin, KEGS | the desktop app at that version |
+| FujiNet firmware, Mbed TLS | `tools/fujinet/build-fujinet.sh` |
 
-- `bash tools/applewin/build-applewin-core.sh` — stages the AppleWin libretro
-  core sources into the generated tree (Apple II ROMs are embedded by AppleWin's
-  own resource target, so no ROM assets are staged).
-- `bash tools/fujinet/build-fujinet.sh --all-abis` — builds `libfujinet.so` and
-  the runtime assets (forced to `[BOIP] enabled=1 host=127.0.0.1 port=1985`).
+What Android needs differently is in `tools/core/patches/`; the generated trees are
+not committed. To change one, edit a copy of the staged tree and run
+`tools/core/export-patches.sh`.
 
-## Generated (uncommitted) directories
+## Inside
 
-- `app/src/main/cpp-generated/` — staged AppleWin sources
-- `app/src/main/assets-generated/` — FujiNet runtime assets
-- `app/src/main/jniLibs-generated/` — `libfujinet.so` per ABI
-- `tools/applewin/work/`, `tools/fujinet/work/`
+| Part | Where |
+|---|---|
+| Picture, monitor and pacing | `app/src/main/cpp/display.cpp`, `pacer.h` |
+| Sound | `app/src/main/cpp/audio_android.cpp` |
+| Bridge to Kotlin | `app/src/main/cpp/jni_bridge.cpp` |
+| Touch controls | `ui/ControlsView.kt`, `ui/Layout.kt`, `ui/ControllerArt.kt`, `ui/KeyCaps.kt` |
+| ROMs and disks | `Roms.kt`, `Media.kt` |
+| Menus and pages | `ui/Screens.kt`, `ui/DisksPage.kt`, `ui/RomsPage.kt` |
+| Help | `app/src/main/assets/help.md` |
 
-## Licensing
+FujiNet dials the machine on port 1985. Its web page is on 64001, on the device alone.
 
-This is a mixed-license project — see [COMPLIANCE.md](./COMPLIANCE.md) and
-[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md). AppleWin is GPLv2-or-later
-and FujiNet is GPLv3 (so the combined work is effectively GPLv3). The **Apple II
-system ROMs are Apple copyright and are not embedded in release builds** —
-users import their own dumps at the first-run ROM gate (dev builds may embed
-them via `-Papple2Roms=true`, which release builds refuse).
+## License
+
+GPL-3.0; see [LICENSE](LICENSE), [COMPLIANCE.md](COMPLIANCE.md) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). "Apple", "Apple II" and "Apple IIgs"
+name the machines; this project is not affiliated with or endorsed by Apple.

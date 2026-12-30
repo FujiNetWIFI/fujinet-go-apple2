@@ -1,10 +1,11 @@
 repository: https://github.com/FujiNetWIFI/fujinet-go-apple2
-description: FujiNet Go Apple2 is a portable Apple ][ emulator for Android with built-in FujiNet support, bringing modern networking to classic computing. Run your favorite Apple II software while accessing network-hosted disk images, services, and multiplayer experiences just like real FujiNet hardware, but entirely in software. The AppleWin emulator and the FujiNet firmware run together in one app, joined over SmartPort-over-SLIP. Take your Apple II anywhere! No cables, no disks, no limits!
-summary: FujiNet Go Apple2 brings the classic Apple ][ computing experience to Android with built-in FujiNet support
+description: FujiNet Go Apple II is an Apple II and an Apple IIgs for Android phones, tablets and TVs with a FujiNet built in. Browse network hosts from the machine, boot disks over the network, and play others online, just as with real FujiNet hardware. A joystick, two paddles and the machine's own keyboard are on the screen, and the picture is a trackpad for the IIgs; gamepads, keyboards, mice and TV remotes work too. Apple's ROMs are not included; import your own.
+summary: An Apple II and an Apple IIgs with a built-in FujiNet, for phones, tablets and TVs
 tags:
     - retrocomputing
     - apple2
     - appleii
+    - apple-iigs
     - vintagecomputing
     - emulation
     - emulator
