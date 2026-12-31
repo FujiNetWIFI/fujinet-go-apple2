@@ -72,8 +72,8 @@ android {
         applicationId = "online.fujinet.go.apple2"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "2.0.0"
+        versionCode = 18
+        versionName = "2.0.1"
         buildConfigField("String", "CORE_VERSION", "\"${coreField("desktop_version")}\"")
         buildConfigField(
             "String", "FUJINET_COMMIT",

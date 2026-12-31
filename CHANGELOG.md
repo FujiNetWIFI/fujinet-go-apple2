@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+- The machine could stay at "Apple //e" instead of starting CONFIG, when the device was
+  busy as the app opened.
+
 ## 2.0.0
 
 The app is new inside: the desktop app's core and features, except its debugger, with
